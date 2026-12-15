@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Navegador</title>
+<style>
+  /* Diseño: ventana de navegador clásica. Pestañas arriba, barra de herramientas, contenido a pantalla completa. */
+  :root{
+    --bg:#eef0f3; --tab:#dfe3e8; --tab-on:#ffffff; --bar:#ffffff; --fg:#1d2430; --muted:#667085;
+    --line:#d3d8df; --accent:#0b6bcb; --accent-fg:#ffffff; --field:#f1f3f6; --warn:#fff4d6; --warn-fg:#6b4b00;
+    --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#14181f; --tab:#1c222b; --tab-on:#262d38; --bar:#262d38; --fg:#e8ecf2; --muted:#98a2b3;
+      --line:#38414f; --accent:#5aa9ff; --accent-fg:#0b1220; --field:#1a2029; --warn:#3a2f10; --warn-fg:#f3d98a;
+      color-scheme:dark;
+    }
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  html,body{height:100%;margin:0}
+  body{background:var(--bg);color:var(--fg);font:14px/1.4 var(--font);display:flex;flex-direction:column;overflow:hidden}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:8px}
+  button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+  #tabs{display:flex;align-items:flex-end;gap:2px;padding:6px 8px 0;background:var(--bg);overflow-x:auto;scrollbar-width:none;min-height:40px}
+  #tabs::-webkit-scrollbar{display:none}
+  .tab{display:flex;align-items:center;gap:8px;min-width:120px;max-width:220px;flex:0 1 200px;height:34px;padding:0 6px 0 10px;
+    background:var(--tab);border-radius:10px 10px 0 0;cursor:pointer}
+  .tab.on{background:var(--tab-on);box-shadow:0 -1px 0 var(--line) inset}
+  .tab .ico{flex:none;width:16px;height:16px;border-radius:4px;background:var(--accent);color:var(--accent-fg);font-size:10px;font-weight:700;display:grid;place-items:center;text-transform:uppercase}
+  .tab .ttl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+  .tab .x{flex:none;width:22px;height:22px;display:grid;place-items:center;color:var(--muted)}
+  .tab .x:hover{background:var(--line)}
+  .tab.load .ico{animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.35}}
+  @media (prefers-reduced-motion:reduce){.tab.load .ico{animation:none}}
+  #add{flex:none;width:30px;height:30px;margin:0 0 3px 4px;font-size:18px;color:var(--muted)}
+  #add:hover,.nav:hover{background:var(--line)}
+
+  #bar{display:flex;align-items:center;gap:4px;padding:6px 8px;background:var(--bar);border-bottom:1px solid var(--line)}
+  .nav{flex:none;width:34px;height:34px;display:grid;place-items:center;font-size:17px}
+  .nav[disabled]{opacity:.35;cursor:default}
+  .nav[disabled]:hover{background:none}
+  #form{flex:1;min-width:0;display:flex}
+  #url{width:100%;height:34px;border:1px solid transparent;background:var(--field);color:var(--fg);border-radius:17px;padding:0 16px;font:inherit}
+  #url:focus{background:var(--bar);border-color:var(--accent)}
+  #star.on{color:#e0a100}
+
+  #hint{display:none;align-items:center;gap:10px;padding:6px 12px;background:var(--warn);color:var(--warn-fg);font-size:13px;border-bottom:1px solid var(--line)}
+  #hint.show{display:flex}
+  #hint span{flex:1;min-width:0}
+  #hint button{padding:4px 10px;background:var(--bar);color:var(--fg);border:1px solid var(--line);white-space:nowrap}
+
+  #main{flex:1;min-height:0;position:relative;display:flex}
+  #view{flex:1;min-width:0;position:relative;background:var(--bar)}
+  iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0;background:#fff}
+  .page{position:absolute;top:0;left:0;right:0;bottom:0;overflow:auto;padding:max(16px,5vh) 16px}
+  .home{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+  .home h1{margin:0;font-size:clamp(28px,5vw,40px);letter-spacing:-.02em}
+  .home form{display:flex}
+  .home input{width:100%;height:46px;border:1px solid var(--line);background:var(--field);color:var(--fg);border-radius:23px;padding:0 20px;font:inherit;font-size:16px}
+  .eng{margin-top:-14px;font-size:13px;color:var(--muted)}
+  select{font:inherit;color:var(--fg);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:3px 6px}
+  .dial{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
+  .dial a{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;border:1px solid var(--line);border-radius:12px;color:inherit;text-decoration:none;background:var(--field);cursor:pointer;min-width:0}
+  .dial a:hover{border-color:var(--accent)}
+  .dial .ico{width:36px;height:36px;border-radius:10px;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-weight:700;text-transform:uppercase}
+  .dial span.n{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+  .home h2{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+
+  #side{width:320px;max-width:85vw;background:var(--bar);border-left:1px solid var(--line);display:none;flex-direction:column;z-index:5}
+  #side.show{display:flex}
+  #side header{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:600}
+  #sideBody{overflow:auto;flex:1}
+  #sideBody ul{list-style:none;margin:0;padding:6px}
+  #sideBody li{display:flex;align-items:center;gap:6px;border-radius:8px}
+  #sideBody li:hover{background:var(--field)}
+  #sideBody li button.go{flex:1;min-width:0;text-align:left;padding:7px 8px}
+  #sideBody .t,#sideBody .u{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #sideBody .u{color:var(--muted);font-size:12px}
+  #sideBody li .del{flex:none;width:28px;height:28px;color:var(--muted)}
+  #sideBody .empty{padding:18px 12px;color:var(--muted)}
+  #sideFoot{padding:8px;border-top:1px solid var(--line)}
+  #sideFoot button{width:100%;padding:7px;border:1px solid var(--line)}
+  .set{padding:14px;display:flex;flex-direction:column;gap:16px}
+  .set label{display:flex;flex-direction:column;gap:6px;font-weight:600}
+  .set label.row{flex-direction:row;align-items:center;gap:8px}
+  .set small{display:block;font-weight:400;color:var(--muted)}
+  .set input[type=text]{height:34px;border:1px solid var(--line);background:var(--field);color:var(--fg);border-radius:8px;padding:0 10px;font:inherit;width:100%}
+  .set .btn{padding:7px;border:1px solid var(--line)}
+  @media (max-width:640px){#side{position:absolute;right:0;top:0;bottom:0}}
+</style>
+</head>
+<body>
+<div id="tabs" role="tablist" aria-label="Pestañas"><button id="add" title="Nueva pestaña" aria-label="Nueva pestaña">+</button></div>
+
+<div id="bar">
+  <button class="nav" id="back" title="Atrás" aria-label="Atrás">&#8592;</button>
+  <button class="nav" id="fwd" title="Adelante" aria-label="Adelante">&#8594;</button>
+  <button class="nav" id="reload" title="Recargar" aria-label="Recargar">&#8635;</button>
+  <button class="nav" id="home" title="Inicio" aria-label="Inicio">&#8962;</button>
+  <form id="form" autocomplete="off"><input id="url" type="text" spellcheck="false" placeholder="Busca o escribe una dirección" aria-label="Barra de direcciones"></form>
+  <button class="nav" id="star" title="Añadir a marcadores" aria-label="Marcador">&#9734;</button>
+  <button class="nav" id="bmBtn" title="Marcadores" aria-label="Marcadores">&#9733;</button>
+  <button class="nav" id="hisBtn" title="Historial" aria-label="Historial">&#9201;</button>
+  <button class="nav" id="setBtn" title="Ajustes" aria-label="Ajustes">&#9881;</button>
+</div>
+
+<div id="hint">
+  <span>Versión 7. Página descargada con un proxy. Si falta algo, activa JavaScript aquí o ábrela en una pestaña nueva.</span>
+  <button id="jsBtn">Activar JavaScript aquí</button>
+  <button id="ext">Abrir en pestaña nueva</button>
+</div>
+
+<div id="main">
+  <div id="view"></div>
+  <aside id="side">
+    <header><span id="sideTitle"></span><button id="sideClose" class="nav" style="width:28px;height:28px" aria-label="Cerrar">&#10005;</button></header>
+    <div id="sideBody"></div>
+    <div id="sideFoot"></div>
+  </aside>
+</div>
+
+<script>
+(function(){
+  var HOME = 'about:newtab';
+  var ENGINES = {
+    ddg:'https://html.duckduckgo.com/html/?q=',
+    wiki:'https://es.wikipedia.org/w/index.php?search=',
+    google:'https://www.google.com/search?hl=es&gbv=1&q='
+  };
+  var ENGINE_NAMES = {ddg:'DuckDuckGo', wiki:'Wikipedia', google:'Google (puede no cargar)'};
+  var DEFAULT_DIAL = [
+    {t:'DuckDuckGo',u:'https://html.duckduckgo.com/html/'},
+    {t:'Wikipedia',u:'https://es.wikipedia.org'},
+    {t:'Hacker News',u:'https://news.ycombinator.com'},
+    {t:'Example',u:'https://example.com'},
+    {t:'MDN',u:'https://developer.mozilla.org/es/'},
+    {t:'Google',u:'https://www.google.com/?hl=es&gbv=1'}
+  ];
+  var $ = function(s){return document.querySelector(s)};
+  var store = {
+    get:function(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+    set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+  };
+  var bookmarks = store.get('nav.bm', []);
+  var history = store.get('nav.his', []);
+  var engine = store.get('nav.eng', 'ddg'); if(!ENGINES[engine]) engine = 'ddg';
+  var settings = store.get('nav.set', {js:false, proxy:''});
+  var cache = {}, cacheKeys = [];
+  var tabs = [], active = null, nextId = 1, seq = 0;
+
+  function host(u){try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return u}}
+  function letter(s){return (s||'?').replace(/^https?:\/\//,'').replace(/^www\./,'').charAt(0)||'?'}
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+
+  function normalize(q){
+    q = q.trim();
+    if(!q || q === HOME) return HOME;
+    if(/^https?:\/\//i.test(q)) return q;
+    if(!/\s/.test(q) && (/^[^\s.]+\.[^\s]{2,}$/.test(q))) return 'https://' + q;
+    return ENGINES[engine] + encodeURIComponent(q);
+  }
+  /* Los resultados de DuckDuckGo y Google envuelven el destino real en un enlace de redirección. */
+  function unwrap(u){
+    try{
+      var x = new URL(u), t;
+      if(/(^|\.)duckduckgo\.com$/.test(x.hostname) && x.pathname === '/l/' && (t = x.searchParams.get('uddg'))) return t;
+      if(/^(www\.)?google\.[a-z.]+$/.test(x.hostname) && x.pathname === '/url' && (t = x.searchParams.get('q') || x.searchParams.get('url'))) return t;
+    }catch(e){}
+    return u;
+  }
+
+  /* ---------- descarga mediante proxies públicos ---------- */
+  function raw(prefix, plain){
+    return async function(u, signal){
+      var e = plain ? u : encodeURIComponent(u);
+      var target = prefix.indexOf('{url}') >= 0 ? prefix.replace('{url}', e) : prefix + e;
+      var r = await fetch(target, {signal:signal, credentials:'omit', referrerPolicy:'no-referrer'});
+      if(!r.ok){
+        var tx = ''; try{tx = (await r.text()).trim()}catch(er){}
+        throw new Error('HTTP ' + r.status + (tx && tx.length < 80 && tx.indexOf('<') < 0 ? ' (' + tx + ')' : ''));
+      }
+      return {html: await r.text(), url:r.headers.get('x-final-url') || u, type:r.headers.get('content-type') || ''};
+    };
+  }
+  async function allorigins(u, signal){
+    var r = await fetch('https://api.allorigins.win/get?url=' + encodeURIComponent(u), {signal:signal});
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    var j = await r.json();
+    if(!j || typeof j.contents !== 'string') throw new Error('respuesta vacía');
+    var st = j.status || {};
+    return {html:j.contents, url:st.url || u, type:st.content_type || (/^data:/.test(j.contents) ? 'application/octet-stream' : '')};
+  }
+  /* Completa la dirección si falta el final: acepta "https://x.workers.dev", ".../" o ".../?url=". */
+  function ownProxy(){
+    var mine = (settings.proxy || '').trim();
+    if(!mine) return '';
+    if(mine.indexOf('{url}') < 0 && !/[?&][^=&?]+=$/.test(mine)){
+      mine = mine.indexOf('?') >= 0 ? mine + '&url=' : mine.replace(/\/*$/, '/') + '?url=';
+    }
+    return mine;
+  }
+  function jsOn(url){return !!settings.js || (settings.jsHosts || []).indexOf(host(url)) >= 0}
+  function proxyList(){
+    var list = [];
+    var mine = ownProxy();
+    if(mine) list.push({name:'tu proxy', f:raw(mine)});
+    list.push({name:'AllOrigins', f:allorigins});
+    list.push({name:'CodeTabs', f:raw('https://api.codetabs.com/v1/proxy/?quest=')});
+    list.push({name:'corsproxy.io', f:raw('https://corsproxy.io/?url=')});
+    list.push({name:'corsproxy.org', f:raw('https://corsproxy.org/?')});
+    list.push({name:'cors.lol', f:raw('https://api.cors.lol/?url=')});
+    list.push({name:'ThingProxy', f:raw('https://thingproxy.freeboard.io/fetch/', true)});
+    list.push({name:'YACDN', f:raw('https://yacdn.org/proxy/', true)});
+    return list;
+  }
+  /* Descarta respuestas que no son una página (errores del propio proxy, JSON, vacías). */
+  function looksHtml(r){
+    if(!r || typeof r.html !== 'string' || !r.html) return false;
+    if(/^data:/.test(r.html)) return true;
+    if(r.type && !/html|xml|text\/plain/i.test(r.type)) return true;
+    return /<(!doctype|html|head|body|div|p|a|table|h1|title)\b/i.test(r.html.slice(0, 20000));
+  }
+  /* Pide la página a todos los proxies a la vez y usa la primera respuesta válida. */
+  async function download(url){
+    if(cache[url]) return cache[url];
+    var list = proxyList(), errs = [], ctls = [];
+    var tries = list.map(function(p){
+      var ctl = new AbortController(); ctls.push(ctl);
+      var to = setTimeout(function(){ctl.abort()}, 12000);
+      return p.f(url, ctl.signal).then(function(r){
+        clearTimeout(to);
+        if(!looksHtml(r)) throw new Error('no devolvió una página');
+        return r;
+      }).catch(function(e){
+        clearTimeout(to);
+        errs.push(p.name + ': ' + (e.name === 'AbortError' ? 'tiempo agotado' : e.message));
+        throw e;
+      });
+    });
+    var r;
+    try{ r = await Promise.any(tries); }
+    catch(e){ throw new Error(errs.join(' · ')); }
+    ctls.forEach(function(c){try{c.abort()}catch(e){}});
+    cache[url] = r; cacheKeys.push(url);
+    if(cacheKeys.length > 20) delete cache[cacheKeys.shift()];
+    return r;
+  }
+
+  /* ---------- preparar la página para mostrarla ---------- */
+  /* Se inyecta en la página: enlaces, formularios y ventanas nuevas se envían al navegador. */
+  function clientScript(){
+    var REAL = window.__REAL__, PX = window.__PX__ || '';
+    if(window.__JS__){
+      /* La página va aislada: su almacenamiento y sus cookies lanzan error, así que se sustituyen por copias en memoria. */
+      var mem = function(){
+        var d = {};
+        return {
+          getItem:function(k){return Object.prototype.hasOwnProperty.call(d, k) ? d[k] : null},
+          setItem:function(k, v){d[k] = String(v)},
+          removeItem:function(k){delete d[k]},
+          clear:function(){d = {}},
+          key:function(i){return Object.keys(d)[i] || null},
+          get length(){return Object.keys(d).length}
+        };
+      };
+      ['localStorage', 'sessionStorage'].forEach(function(n){
+        try{ void window[n]; }
+        catch(e){ try{ Object.defineProperty(window, n, {value:mem(), configurable:true}); }catch(e2){} }
+      });
+      try{ void document.cookie; }
+      catch(e){
+        try{
+          var jar = {};
+          Object.defineProperty(document, 'cookie', {configurable:true,
+            get:function(){return Object.keys(jar).map(function(k){return k + '=' + jar[k]}).join('; ')},
+            set:function(v){var p = String(v).split(';')[0], i = p.indexOf('='); if(i > 0) jar[p.slice(0, i).trim()] = p.slice(i + 1).trim()}});
+        }catch(e2){}
+      }
+      ['pushState', 'replaceState'].forEach(function(m){
+        var o = history[m];
+        history[m] = function(){try{return o.apply(history, arguments)}catch(e){}};
+      });
+      /* Con proxy propio, las peticiones GET de la página (fetch y XHR) pasan por él para evitar el bloqueo CORS. */
+      if(PX){
+        var rw = function(u){
+          try{
+            var a = new URL(u, document.baseURI);
+            if(!/^https?:$/.test(a.protocol) || a.href.indexOf(PX) === 0) return null;
+            return PX.indexOf('{url}') >= 0 ? PX.replace('{url}', encodeURIComponent(a.href)) : PX + encodeURIComponent(a.href);
+          }catch(e){ return null; }
+        };
+        var of = window.fetch;
+        if(of) window.fetch = function(input, init){
+          var m = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+          var u = typeof input === 'string' ? input : (input && input.url) || String(input);
+          var r = (m === 'GET' || m === 'HEAD') ? rw(u) : null;
+          return r ? of.call(window, r, {credentials:'omit'}) : of.apply(window, arguments);
+        };
+        var ox = XMLHttpRequest.prototype.open;
+        XMLHttpRequest.prototype.open = function(m, u){
+          var a = Array.prototype.slice.call(arguments);
+          if(String(m).toUpperCase() === 'GET'){ var r = rw(u); if(r) a[1] = r; }
+          return ox.apply(this, a);
+        };
+      }
+    }
+    function abs(h){try{var u = new URL(h, document.baseURI);return /^https?:$/.test(u.protocol) ? u.href : null}catch(e){return null}}
+    function tell(m){try{parent.postMessage(m, '*')}catch(e){}}
+    document.addEventListener('click', function(e){
+      if(e.defaultPrevented || e.button) return;
+      var a = e.target.closest && e.target.closest('a[href]');
+      if(!a) return;
+      var h = a.getAttribute('href');
+      if(h && h.charAt(0) === '#'){
+        e.preventDefault();
+        var el = document.getElementById(decodeURIComponent(h.slice(1)));
+        if(el) el.scrollIntoView();
+        return;
+      }
+      var u = abs(h);
+      if(!u) return;
+      e.preventDefault();
+      tell({__nav:'go', url:u, blank:a.target === '_blank' || e.ctrlKey || e.metaKey || e.shiftKey});
+    }, true);
+    document.addEventListener('submit', function(e){
+      var f = e.target;
+      if(!f || f.tagName !== 'FORM') return;
+      var raw = f.getAttribute('action');
+      var act = raw ? abs(raw) : REAL;
+      if(!act) return;
+      e.preventDefault();
+      var url = new URL(act);
+      url.search = '';
+      new FormData(f).forEach(function(v, k){if(typeof v === 'string') url.searchParams.append(k, v)});
+      if(e.submitter && e.submitter.name) url.searchParams.append(e.submitter.name, e.submitter.value);
+      tell({__nav:'go', url:url.href, blank:false});
+    }, true);
+    window.open = function(u){var x = u && abs(u); if(x) tell({__nav:'go', url:x, blank:true}); return null};
+  }
+
+  function prepare(html, real){
+    var doc = new DOMParser().parseFromString(html, 'text/html');
+    var title = (doc.title || '').trim();
+    var base = real, be = doc.querySelector('base[href]');
+    if(be){try{base = new URL(be.getAttribute('href'), real).href}catch(e){}}
+    var refresh = null;
+    doc.querySelectorAll('base').forEach(function(n){n.remove()});
+    doc.querySelectorAll('meta[http-equiv]').forEach(function(m){
+      var h = (m.getAttribute('http-equiv') || '').toLowerCase();
+      if(h === 'content-security-policy' || h === 'x-frame-options') m.remove();
+      if(h === 'refresh'){
+        var r = /url\s*=\s*['"]?([^'";]+)/i.exec(m.getAttribute('content') || '');
+        if(r) refresh = r[1].trim();
+        m.remove();
+      }
+    });
+    var js = jsOn(real);
+    if(!js){
+      doc.querySelectorAll('script').forEach(function(n){n.remove()});
+      doc.querySelectorAll('*').forEach(function(el){
+        Array.prototype.slice.call(el.attributes).forEach(function(a){if(/^on/i.test(a.name)) el.removeAttribute(a.name)});
+      });
+      doc.querySelectorAll('noscript').forEach(function(n){n.replaceWith.apply(n, Array.prototype.slice.call(n.childNodes))});
+    }
+    var head = doc.head;
+    if(!head){head = doc.createElement('head'); doc.documentElement.insertBefore(head, doc.documentElement.firstChild)}
+    var s = doc.createElement('script');
+    s.textContent = 'window.__REAL__=' + JSON.stringify(real).replace(/</g, '\\u003c') + ';window.__JS__=' + js +
+      ';window.__PX__=' + JSON.stringify(ownProxy()).replace(/</g, '\\u003c') + ';(' + clientScript.toString() + ')();';
+    head.insertBefore(s, head.firstChild);
+    var m = doc.createElement('meta'); m.name = 'referrer'; m.content = 'no-referrer';
+    head.insertBefore(m, head.firstChild);
+    var b = doc.createElement('base'); b.href = base;
+    head.insertBefore(b, head.firstChild);
+    return {html:'<!doctype html>' + doc.documentElement.outerHTML, title:title, refresh:refresh, base:base};
+  }
+  function msgDoc(title, text){
+    /* Colores fijos: si el esquema claro/oscuro del mensaje coincidiera con el del navegador, el texto saldría blanco sobre blanco. */
+    return '<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="light">' +
+      '<body style="background:#fff;color:#1d2430;font:16px/1.5 system-ui,sans-serif;padding:2rem;max-width:42rem;margin:auto"><h2 style="margin:0 0 .5rem">' + esc(title) + '</h2><p style="margin:0;word-break:break-word">' + esc(text) + '</p>';
+  }
+
+  /* ---------- pestañas ---------- */
+  function newTab(url){
+    var t = {id:nextId++, url:HOME, title:'Nueva pestaña', hist:[], idx:-1, loading:false, frame:null, page:null, token:0};
+    tabs.push(t);
+    switchTo(t);
+    go(t, url || HOME);
+    return t;
+  }
+  function closeTab(t){
+    var i = tabs.indexOf(t);
+    if(i < 0) return;
+    if(t.frame) t.frame.remove();
+    if(t.page) t.page.remove();
+    tabs.splice(i, 1);
+    if(!tabs.length){newTab(); return}
+    if(active === t) switchTo(tabs[Math.min(i, tabs.length - 1)]);
+    else renderTabs();
+  }
+  function switchTo(t){
+    active = t;
+    tabs.forEach(function(x){
+      if(x.frame) x.frame.hidden = x !== t;
+      if(x.page) x.page.hidden = x !== t;
+    });
+    renderTabs(); syncBar();
+  }
+  function renderTabs(){
+    var box = $('#tabs'), add = $('#add');
+    Array.prototype.slice.call(box.querySelectorAll('.tab')).forEach(function(n){n.remove()});
+    tabs.forEach(function(t){
+      var d = document.createElement('div');
+      d.className = 'tab' + (t === active ? ' on' : '') + (t.loading ? ' load' : '');
+      d.setAttribute('role', 'tab'); d.setAttribute('aria-selected', t === active);
+      d.innerHTML = '<span class="ico">' + esc(t.url === HOME ? '+' : letter(t.url)) + '</span><span class="ttl">' + esc(t.title) + '</span><button class="x" aria-label="Cerrar pestaña">&#10005;</button>';
+      d.addEventListener('click', function(){switchTo(t)});
+      d.addEventListener('auxclick', function(e){if(e.button === 1) closeTab(t)});
+      d.querySelector('.x').addEventListener('click', function(e){e.stopPropagation(); closeTab(t)});
+      box.insertBefore(d, add);
+    });
+  }
+
+  /* ---------- navegación ---------- */
+  function go(t, url, noPush){
+    url = unwrap(normalize(url));
+    if(!noPush){
+      t.hist = t.hist.slice(0, t.idx + 1);
+      t.hist.push(url); t.idx = t.hist.length - 1;
+    }
+    load(t, url);
+  }
+  function ensureFrame(t){
+    if(t.page){t.page.remove(); t.page = null}
+    if(!t.frame){
+      var f = document.createElement('iframe');
+      /* Sin allow-same-origin: la página descargada queda aislada del navegador y de tus marcadores. */
+      f.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-pointer-lock allow-modals allow-presentation allow-orientation-lock');
+      f.setAttribute('allow', 'fullscreen; autoplay; gamepad; accelerometer; gyroscope; clipboard-write');
+      f.setAttribute('allowfullscreen', '');
+      f.title = 'Contenido de la pestaña';
+      $('#view').appendChild(f); t.frame = f;
+    }
+    t.frame.hidden = t !== active;
+  }
+  function load(t, url){
+    t.url = url;
+    var my = ++seq; t.token = my;
+    if(url === HOME){
+      if(t.frame){t.frame.remove(); t.frame = null}
+      if(!t.page) mkHome(t);
+      t.page.hidden = t !== active;
+      t.title = 'Nueva pestaña'; t.loading = false;
+      renderTabs(); syncBar(); return;
+    }
+    ensureFrame(t);
+    t.loading = true; t.title = host(url);
+    t.frame.srcdoc = msgDoc('Cargando…', 'Pidiendo ' + host(url) + ' a varios proxies a la vez. Puede tardar hasta 12 segundos.');
+    renderTabs(); syncBar();
+    download(url).then(function(res){
+      if(t.token !== my) return;
+      var type = res.type || '';
+      if((type && !/html|xml|text\/plain/i.test(type)) || /^data:/.test(res.html)){
+        t.frame.srcdoc = msgDoc('Este contenido no se puede mostrar', 'No es una página web (' + (type || 'tipo desconocido') + '). Usa «Abrir en pestaña nueva».');
+        t.loading = false; t.title = host(url); renderTabs(); syncBar(); return;
+      }
+      var finalUrl = res.url || url;
+      if(finalUrl !== url){t.url = finalUrl; if(t.hist[t.idx] === url) t.hist[t.idx] = finalUrl}
+      var p = prepare(res.html, finalUrl);
+      t.frame.srcdoc = p.html;
+      t.title = p.title || host(finalUrl);
+      t.loading = false;
+      addHistory(t.url);
+      renderTabs(); syncBar();
+      if(p.refresh){try{var r = new URL(p.refresh, p.base).href; setTimeout(function(){if(t.token === my) go(t, r)}, 300)}catch(e){}}
+    }).catch(function(err){
+      if(t.token !== my) return;
+      t.frame.srcdoc = msgDoc('No se pudo cargar ' + host(url), err.message + '. Prueba de nuevo, abre la página en una pestaña nueva o configura tu propio proxy en Ajustes.');
+      t.loading = false; renderTabs();
+    });
+  }
+  function addHistory(u){
+    history = history.filter(function(h){return h.u !== u});
+    history.unshift({u:u, t:host(u), d:Date.now()});
+    history = history.slice(0, 200); store.set('nav.his', history);
+  }
+  function mkHome(t){
+    var p = document.createElement('div'); p.className = 'page';
+    var dial = bookmarks.length ? bookmarks.slice(0, 12) : DEFAULT_DIAL;
+    p.innerHTML =
+      '<div class="home"><h1>Navegador</h1>' +
+      '<form><input type="text" placeholder="Busca o escribe una dirección" aria-label="Buscar"></form>' +
+      '<div class="eng"><label>Buscar con <select aria-label="Buscador">' + engineOptions() + '</select></label></div>' +
+      '<section><h2>' + (bookmarks.length ? 'Tus marcadores' : 'Accesos rápidos') + '</h2><div class="dial">' +
+      dial.map(function(d){return '<a data-u="' + esc(d.u) + '" role="link" tabindex="0"><span class="ico">' + esc(letter(d.t || d.u)) + '</span><span class="n">' + esc(d.t || host(d.u)) + '</span></a>'}).join('') +
+      '</div></section></div>';
+    p.querySelector('form').addEventListener('submit', function(e){
+      e.preventDefault(); go(t, p.querySelector('input').value);
+    });
+    var sel = p.querySelector('select'); sel.value = engine;
+    sel.addEventListener('change', function(){engine = sel.value; store.set('nav.eng', engine)});
+    p.querySelectorAll('.dial a').forEach(function(a){
+      var f = function(){go(t, a.dataset.u)};
+      a.addEventListener('click', f);
+      a.addEventListener('keydown', function(e){if(e.key === 'Enter' || e.key === ' '){e.preventDefault(); f()}});
+    });
+    $('#view').appendChild(p); t.page = p;
+    if(t === active) setTimeout(function(){p.querySelector('input').focus()}, 0);
+  }
+  function engineOptions(){
+    return Object.keys(ENGINES).map(function(k){return '<option value="' + k + '">' + esc(ENGINE_NAMES[k]) + '</option>'}).join('');
+  }
+  function syncBar(){
+    var t = active; if(!t) return;
+    var isHome = t.url === HOME;
+    var u = $('#url');
+    if(document.activeElement !== u) u.value = isHome ? '' : t.url;
+    $('#back').disabled = t.idx <= 0;
+    $('#fwd').disabled = t.idx >= t.hist.length - 1;
+    var on = !isHome && bookmarks.some(function(b){return b.u === t.url});
+    var s = $('#star'); s.classList.toggle('on', on); s.innerHTML = on ? '&#9733;' : '&#9734;';
+    s.title = on ? 'Quitar de marcadores' : 'Añadir a marcadores';
+    $('#hint').classList.toggle('show', !isHome);
+    if(!isHome) $('#jsBtn').textContent = jsOn(t.url) ? 'Desactivar JavaScript aquí' : 'Activar JavaScript aquí';
+    $('#jsBtn').disabled = !!settings.js;
+    document.title = isHome ? 'Navegador' : t.title + ' - Navegador';
+  }
+
+  /* ---------- eventos ---------- */
+  window.addEventListener('message', function(e){
+    var d = e.data;
+    if(!d || d.__nav !== 'go' || typeof d.url !== 'string' || !/^https?:\/\//i.test(d.url)) return;
+    var t = tabs.filter(function(x){return x.frame && x.frame.contentWindow === e.source})[0];
+    if(!t) return;
+    if(d.blank) newTab(d.url); else go(t, d.url);
+  });
+  $('#form').addEventListener('submit', function(e){
+    e.preventDefault(); go(active, $('#url').value); $('#url').blur();
+  });
+  $('#url').addEventListener('focus', function(){this.select()});
+  $('#back').addEventListener('click', function(){if(active.idx > 0){active.idx--; load(active, active.hist[active.idx])}});
+  $('#fwd').addEventListener('click', function(){if(active.idx < active.hist.length - 1){active.idx++; load(active, active.hist[active.idx])}});
+  $('#reload').addEventListener('click', function(){
+    if(active.url === HOME) return;
+    delete cache[active.url]; load(active, active.url);
+  });
+  $('#home').addEventListener('click', function(){go(active, HOME)});
+  $('#add').addEventListener('click', function(){newTab()});
+  $('#jsBtn').addEventListener('click', function(){
+    if(active.url === HOME || settings.js) return;
+    var h = host(active.url), list = settings.jsHosts || [], i = list.indexOf(h);
+    if(i >= 0) list.splice(i, 1); else list.push(h);
+    settings.jsHosts = list; store.set('nav.set', settings);
+    load(active, active.url);
+  });
+  $('#ext').addEventListener('click', function(){if(active.url !== HOME) window.open(active.url, '_blank', 'noopener')});
+  $('#star').addEventListener('click', function(){
+    if(active.url === HOME) return;
+    var i = -1; bookmarks.forEach(function(b, k){if(b.u === active.url) i = k});
+    if(i >= 0) bookmarks.splice(i, 1); else bookmarks.unshift({u:active.url, t:host(active.url)});
+    store.set('nav.bm', bookmarks); syncBar(); if(panel === 'bm') openPanel('bm', true);
+  });
+
+  /* ---------- paneles ---------- */
+  var panel = null;
+  function openPanel(kind, force){
+    if(!force && panel === kind && $('#side').classList.contains('show')){closePanel(); return}
+    panel = kind;
+    var body = $('#sideBody'), foot = $('#sideFoot');
+    foot.innerHTML = ''; foot.style.display = 'none';
+    $('#sideTitle').textContent = kind === 'bm' ? 'Marcadores' : kind === 'his' ? 'Historial' : 'Ajustes';
+    if(kind === 'set'){
+      body.innerHTML =
+        '<div class="set">' +
+        '<label class="row"><input type="checkbox" id="setJs"> <span>Ejecutar el JavaScript de las páginas<small>Desactivado es más seguro y rápido. Actívalo si una página no se ve bien.</small></span></label>' +
+        '<label>Buscador<select id="setEng">' + engineOptions() + '</select></label>' +
+        '<label>Tu propio proxy (opcional)<input type="text" id="setProxy" placeholder="https://mi-proxy.workers.dev/?url={url}" spellcheck="false"><small>Es la opción fiable. Crea un Worker gratis en Cloudflare con el código de worker.js y pega aquí su dirección con ?url= al final, por ejemplo https://mi-proxy.usuario.workers.dev/?url= . Se prueba antes que los públicos.</small></label>' +
+        '<button class="btn" id="setTest">Probar proxies</button><small id="testOut"></small>' +
+        '<button class="btn" id="setClear">Vaciar caché de páginas</button>' +
+        '<small>Los proxies públicos (AllOrigins, CodeTabs, corsproxy.io) ven las direcciones que visitas y el contenido. No inicies sesión ni escribas datos privados.</small>' +
+        '</div>';
+      $('#setJs').checked = !!settings.js;
+      $('#setEng').value = engine;
+      $('#setProxy').value = settings.proxy || '';
+      $('#setJs').addEventListener('change', function(){settings.js = this.checked; store.set('nav.set', settings); cache = {}; cacheKeys = []});
+      $('#setEng').addEventListener('change', function(){engine = this.value; store.set('nav.eng', engine)});
+      $('#setProxy').addEventListener('change', function(){settings.proxy = this.value.trim(); store.set('nav.set', settings)});
+      $('#setClear').addEventListener('click', function(){cache = {}; cacheKeys = []; this.textContent = 'Caché vaciada'});
+      $('#setTest').addEventListener('click', async function(){
+        var btn = this, out = $('#testOut'), rows = [];
+        btn.disabled = true; out.textContent = 'Probando…';
+        await Promise.all(proxyList().map(async function(p, i){
+          var t0 = Date.now(), ctl = new AbortController(), to = setTimeout(function(){ctl.abort()}, 12000), ok = false, msg;
+          try{
+            var r = await p.f('https://example.com/', ctl.signal);
+            ok = looksHtml(r) && /Example Domain/i.test(r.html);
+            msg = ok ? 'funciona' : 'respuesta inesperada';
+          }catch(e){ msg = e.name === 'AbortError' ? 'tiempo agotado' : e.message; }
+          clearTimeout(to);
+          rows[i] = (ok ? '✓ ' : '✗ ') + p.name + ': ' + msg + ' (' + (Date.now() - t0) + ' ms)';
+          out.innerHTML = rows.filter(Boolean).map(esc).join('<br>');
+        }));
+        btn.disabled = false;
+      });
+    }else{
+      var list = kind === 'bm' ? bookmarks : history;
+      body.innerHTML = '<ul>' + (list.length ? list.map(function(x, i){
+        return '<li><button class="go" data-i="' + i + '"><span class="t">' + esc(x.t || host(x.u)) + '</span><span class="u">' + esc(x.u) + '</span></button>' +
+          (kind === 'bm' ? '<button class="del" data-i="' + i + '" aria-label="Quitar">&#10005;</button>' : '') + '</li>';
+      }).join('') : '<li class="empty">' + (kind === 'bm' ? 'Aún no tienes marcadores. Usa la estrella de la barra para guardar una página.' : 'Todavía no has visitado ninguna página.') + '</li>') + '</ul>';
+      body.querySelectorAll('.go').forEach(function(b){
+        b.addEventListener('click', function(){go(active, list[+b.dataset.i].u)});
+      });
+      body.querySelectorAll('.del').forEach(function(b){
+        b.addEventListener('click', function(){bookmarks.splice(+b.dataset.i, 1); store.set('nav.bm', bookmarks); syncBar(); openPanel('bm', true)});
+      });
+      if(kind === 'his' && history.length){
+        foot.innerHTML = '<button id="clr">Borrar historial</button>'; foot.style.display = '';
+        $('#clr').addEventListener('click', function(){history = []; store.set('nav.his', history); openPanel('his', true)});
+      }
+    }
+    $('#side').classList.add('show');
+  }
+  function closePanel(){panel = null; $('#side').classList.remove('show')}
+  $('#bmBtn').addEventListener('click', function(){openPanel('bm')});
+  $('#hisBtn').addEventListener('click', function(){openPanel('his')});
+  $('#setBtn').addEventListener('click', function(){openPanel('set')});
+  $('#sideClose').addEventListener('click', closePanel);
+
+  document.addEventListener('keydown', function(e){
+    if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l'){e.preventDefault(); $('#url').focus()}
+    /* En Mac, Option+letra escribe otro carácter, así que se comprueba la tecla física. */
+    if(e.altKey && e.code === 'KeyT'){e.preventDefault(); newTab()}
+    if(e.altKey && e.code === 'KeyW'){e.preventDefault(); closeTab(active)}
+  });
+
+  newTab();
+})();
+</script>
+</body>
+</html>
