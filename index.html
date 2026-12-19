@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Centro">
+<meta name="theme-color" content="#0e0f12">
+<meta name="color-scheme" content="dark">
+<meta name="format-detection" content="telephone=no">
+<title>Centro</title>
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' fill='%230e0f12'/%3E%3Cpath d='M70 52l60 38-60 38z' fill='%23f2b84b'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0e0f12; --surface:#181a1f; --surface-2:#22252c; --line:#2c3039;
+  --text:#f1f0ec; --muted:#8b8f99; --accent:#f2b84b; --accent-ink:#1a1405;
+  --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
+  --sal:env(safe-area-inset-left,0px); --sar:env(safe-area-inset-right,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);
+  font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+  overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.app{height:100%;display:flex;flex-direction:column;
+  padding:var(--sat) var(--sar) var(--sab) var(--sal)}
+
+/* Barra superior */
+.bar{display:flex;gap:12px;padding:16px 24px;border-bottom:1px solid var(--line);background:var(--bg)}
+.field{flex:1;display:flex;align-items:center;gap:10px;background:var(--surface);
+  border:1px solid var(--line);border-radius:14px;padding:0 16px;min-height:56px}
+.field:focus-within{border-color:var(--accent)}
+.field svg{flex:none;width:22px;height:22px;stroke:var(--muted);fill:none;stroke-width:2;stroke-linecap:round}
+.field input{flex:1;min-width:0;background:none;border:0;outline:0;font-size:18px;
+  -webkit-user-select:text;user-select:text}
+.field input::placeholder{color:var(--muted)}
+.clear{background:none;color:var(--muted);font-size:22px;padding:8px;display:none}
+.field.has-text .clear{display:block}
+.go{background:var(--accent);color:var(--accent-ink);font-weight:650;font-size:18px;
+  border-radius:14px;padding:0 28px;min-height:56px;white-space:nowrap}
+.go:active{transform:scale(.97)}
+
+/* Inicio */
+.home{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:32px 24px 40px}
+.wrap{max-width:980px;margin:0 auto}
+h2{font-size:15px;font-weight:600;color:var(--muted);margin:0 0 14px}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:40px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:14px;
+  min-height:150px;padding:20px;border-radius:22px;background:var(--surface);
+  border:1px solid var(--line);text-align:left;font-size:22px;font-weight:650}
+.tile:active{background:var(--surface-2);transform:scale(.98)}
+.tile i{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;
+  font-style:normal;font-size:22px;font-weight:800;color:#fff}
+.tile small{display:block;font-size:14px;font-weight:400;color:var(--muted);margin-top:2px}
+
+.hist-head{display:flex;justify-content:space-between;align-items:baseline}
+.link{background:none;color:var(--muted);font-size:15px;padding:8px 0}
+.hist{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;
+  padding:0;text-align:left;display:block;width:100%}
+.card:active{transform:scale(.98)}
+.card img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--surface-2)}
+.card span{display:block;padding:12px 14px 14px;font-size:15px;line-height:1.3;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:3.4em}
+.empty{color:var(--muted);padding:28px;border:1px dashed var(--line);border-radius:18px}
+
+/* Reproductor */
+.player{position:fixed;inset:0;background:#000;display:none;z-index:10}
+.player.on{display:block}
+.player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.back{position:absolute;z-index:11;top:calc(var(--sat) + 14px);left:calc(var(--sal) + 16px);
+  min-height:48px;padding:0 20px;border-radius:24px;font-weight:600;
+  background:rgba(24,26,31,.82);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.back:active{transform:scale(.96)}
+
+/* Navegador integrado */
+.browser{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;z-index:9;
+  padding:var(--sat) var(--sar) var(--sab) var(--sal)}
+.browser.on{display:flex}
+.btbar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.btbar button,.bnote button{background:var(--surface-2);border-radius:12px;padding:0 16px;min-height:46px;font-weight:600;white-space:nowrap}
+.btbar button:active,.bnote button:active{transform:scale(.96)}
+.burl{flex:1;min-width:0;background:var(--surface);border-radius:12px;padding:12px 16px;color:var(--muted);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bnote{display:none;align-items:center;gap:12px;padding:10px 16px;background:var(--surface);
+  border-bottom:1px solid var(--line);font-size:15px;color:var(--muted)}
+.bnote.show{display:flex}
+.bnote span{flex:1}
+.browser iframe{flex:1;width:100%;border:0;background:#fff}
+
+@media (max-width:820px){.quick{grid-template-columns:repeat(2,1fr)}.go{padding:0 20px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <form class="bar" id="form" autocomplete="off">
+    <label class="field" id="field">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q" type="text" inputmode="url" enterkeyhint="go" autocapitalize="off" autocorrect="off"
+             spellcheck="false" placeholder="Pega un enlace de YouTube o escribe una búsqueda">
+      <button type="button" class="clear" id="clear" aria-label="Borrar">✕</button>
+    </label>
+    <button class="go" type="submit">Reproducir / Ir</button>
+  </form>
+
+  <main class="home">
+    <div class="wrap">
+      <h2>Accesos rápidos</h2>
+      <div class="quick">
+        <button class="tile" data-url="https://poki.com"><i style="background:#2f6bff">P</i><span>Poki<small>Juegos</small></span></button>
+        <button class="tile" data-action="yt"><i style="background:#e5342f">▶</i><span>YouTube<small>Pega un enlace</small></span></button>
+        <button class="tile" data-url="https://es.wikipedia.org"><i style="background:#5d6470">W</i><span>Wikipedia<small>Enciclopedia</small></span></button>
+        <button class="tile" data-url="https://www.google.com/webhp"><i style="background:#2d9d5b">G</i><span>Google<small>Buscador</small></span></button>
+      </div>
+
+      <div class="hist-head">
+        <h2>Últimos vídeos</h2>
+        <button class="link" id="wipe" hidden>Borrar historial</button>
+      </div>
+      <div class="hist" id="hist"></div>
+    </div>
+  </main>
+</div>
+
+<div class="browser" id="browser">
+  <div class="btbar">
+    <button id="bhome">‹ Inicio</button>
+    <div class="burl" id="burl"></div>
+    <button id="breload" aria-label="Recargar">↻</button>
+    <button id="bext">Abrir en Safari</button>
+  </div>
+  <div class="bnote" id="bnote">
+    <span>¿Ves la página en blanco? Este sitio no permite abrirse dentro de otra app.</span>
+    <button id="bnoteext">Abrir en Safari</button>
+    <button id="bnoteclose" aria-label="Cerrar aviso">✕</button>
+  </div>
+  <iframe id="bframe" title="Navegador" allow="fullscreen; autoplay; picture-in-picture; encrypted-media; clipboard-write"
+    allowfullscreen referrerpolicy="strict-origin-when-cross-origin"
+    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation allow-modals"></iframe>
+</div>
+
+<div class="player" id="player">
+  <button class="back" id="back">‹ Inicio</button>
+</div>
+
+<script>
+(function(){
+  const KEY = 'centro.historial', MAX = 5;
+  const $ = id => document.getElementById(id);
+  const q = $('q'), field = $('field'), hist = $('hist'), player = $('player');
+
+  // Almacenamiento seguro (puede fallar en modo privado)
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch(e){ return []; } };
+  const save = list => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch(e){} };
+
+  // Extrae el ID de vídeo de cualquier formato de enlace de YouTube
+  function youtubeId(text){
+    const s = text.trim();
+    if (/^[\w-]{11}$/.test(s) && !/^(https?:)/i.test(s) && /[\d_-]|[A-Z]/.test(s)) return s;
+    let u;
+    try { u = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s); } catch(e){ return null; }
+    const host = u.hostname.replace(/^(www\.|m\.|music\.)/, '');
+    let id = null;
+    if (host === 'youtu.be') id = u.pathname.split('/')[1];
+    else if (host === 'youtube.com' || host === 'youtube-nocookie.com'){
+      const p = u.pathname.split('/').filter(Boolean);
+      if (p[0] === 'watch') id = u.searchParams.get('v');
+      else if (['shorts','embed','live','v'].includes(p[0])) id = p[1];
+    }
+    return id && /^[\w-]{11}$/.test(id) ? id : null;
+  }
+
+  function looksLikeUrl(s){
+    if (/\s/.test(s)) return false;
+    return /^https?:\/\//i.test(s) || /^[\w-]+(\.[\w-]+)+(:\d+)?(\/.*)?$/i.test(s);
+  }
+
+  function openTab(url){
+    const w = window.open(url, '_blank', 'noopener');
+    if (!w) location.href = url; // si el navegador bloquea la pestaña
+  }
+
+  // Navegador integrado (iframe). Google solo se deja incrustar con igu=1
+  const browser = $('browser'), bframe = $('bframe'), bnote = $('bnote');
+  let current = '', t1, t2;
+  function embeddable(url){
+    try {
+      const u = new URL(url);
+      if (/(^|\.)google\.[a-z.]+$/.test(u.hostname) && !u.searchParams.has('igu')){ u.searchParams.set('igu','1'); return u.toString(); }
+    } catch(e){}
+    return url;
+  }
+  function openWeb(url){
+    const yt = youtubeId(url); if (yt) return play(yt);
+    current = url;
+    $('burl').textContent = url.replace(/^https?:\/\//, '');
+    bframe.src = embeddable(url);
+    browser.classList.add('on');
+    bnote.classList.remove('show'); clearTimeout(t1); clearTimeout(t2);
+    t1 = setTimeout(() => bnote.classList.add('show'), 2500);
+    t2 = setTimeout(() => bnote.classList.remove('show'), 14000);
+  }
+  function closeWeb(){
+    clearTimeout(t1); clearTimeout(t2);
+    bframe.src = 'about:blank';
+    browser.classList.remove('on'); bnote.classList.remove('show');
+  }
+
+  function play(id){
+    const old = player.querySelector('iframe'); if (old) old.remove();
+    const f = document.createElement('iframe');
+    f.src = 'https://www.youtube.com/embed/' + id + '?autoplay=1&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3';
+    f.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
+    f.allowFullscreen = true;
+    f.referrerPolicy = 'strict-origin-when-cross-origin';
+    f.title = 'Reproductor de YouTube';
+    player.insertBefore(f, player.firstChild);
+    player.classList.add('on');
+    remember(id);
+  }
+
+  function stop(){
+    const f = player.querySelector('iframe'); if (f) f.remove();
+    player.classList.remove('on');
+    render();
+  }
+
+  function remember(id){
+    let list = load().filter(v => v.id !== id);
+    const prev = load().find(v => v.id === id);
+    list.unshift({ id, title: prev ? prev.title : 'Vídeo de YouTube' });
+    save(list.slice(0, MAX));
+    if (!prev || !prev.title || prev.title === 'Vídeo de YouTube') fetchTitle(id);
+  }
+
+  // Título vía oEmbed (opcional: si falla, se queda el título genérico)
+  function fetchTitle(id){
+    fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id))
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (!d || !d.title) return;
+        const list = load(); const v = list.find(x => x.id === id);
+        if (v){ v.title = d.title; save(list); render(); }
+      }).catch(() => {});
+  }
+
+  function render(){
+    const list = load();
+    $('wipe').hidden = !list.length;
+    hist.innerHTML = '';
+    if (!list.length){
+      hist.innerHTML = '<div class="empty" style="grid-column:1/-1">Aún no has reproducido vídeos. Pega un enlace de YouTube arriba para empezar.</div>';
+      return;
+    }
+    list.forEach(v => {
+      const b = document.createElement('button');
+      b.className = 'card';
+      const img = document.createElement('img');
+      img.src = 'https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg'; img.alt = ''; img.loading = 'lazy';
+      const t = document.createElement('span'); t.textContent = v.title;
+      b.append(img, t);
+      b.addEventListener('click', () => play(v.id));
+      hist.appendChild(b);
+    });
+  }
+
+  function submit(e){
+    if (e) e.preventDefault();
+    const text = q.value.trim();
+    if (!text) return;
+    q.blur();
+    const id = youtubeId(text);
+    if (id){ play(id); q.value = ''; sync(); return; }
+    if (looksLikeUrl(text)) openWeb(/^https?:\/\//i.test(text) ? text : 'https://' + text);
+    else openWeb('https://www.google.com/search?q=' + encodeURIComponent(text));
+  }
+
+  const sync = () => field.classList.toggle('has-text', q.value.length > 0);
+
+  $('form').addEventListener('submit', submit);
+  q.addEventListener('input', sync);
+  q.addEventListener('focus', () => setTimeout(() => q.select(), 0));
+  $('clear').addEventListener('click', () => { q.value = ''; sync(); q.focus(); });
+  $('back').addEventListener('click', stop);
+  $('wipe').addEventListener('click', () => { save([]); render(); });
+  document.querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => {
+    if (t.dataset.action === 'yt') q.focus(); else openWeb(t.dataset.url);
+  }));
+  $('bhome').addEventListener('click', closeWeb);
+  $('breload').addEventListener('click', () => { if (current) openWeb(current); });
+  $('bext').addEventListener('click', () => openTab(current));
+  $('bnoteext').addEventListener('click', () => openTab(current));
+  $('bnoteclose').addEventListener('click', () => bnote.classList.remove('show'));
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (player.classList.contains('on')) stop(); else if (browser.classList.contains('on')) closeWeb();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
